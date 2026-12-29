@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle de gás</title>
+<meta name="claude:search" content="App de controle diário de estoque e vendas de botijões de gás. Registra vendas, trocas, entradas e saídas, confere a contagem, resume pagamentos e gera o relatório para WhatsApp.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f6;--card:#fff;--ink:#14263a;--mut:#56687c;--line:#cdd7e2;--azul:#0b4f8a;--fogo:#c2500a;--ok:#1d7a46;--no:#b42318;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1823;--card:#172433;--ink:#e8eef5;--mut:#9fb0c3;--line:#2c3d52;--azul:#3d8fd1;--fogo:#e0722a;--ok:#4cc27f;--no:#ff7a6e}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1823;--card:#172433;--ink:#e8eef5;--mut:#9fb0c3;--line:#2c3d52;--azul:#3d8fd1;--fogo:#e0722a;--ok:#4cc27f;--no:#ff7a6e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+main,header{max-width:640px;margin:auto;padding:12px}
+h1,h2,.num{font-family:'Barlow Condensed',sans-serif;margin:0}
+h1{font-size:28px}h2{font-size:21px;margin:18px 0 8px}
+small{color:var(--mut)}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid var(--line);color:var(--mut);border-radius:0;padding:8px 4px}
+nav button[aria-selected=true]{border-color:var(--fogo);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;min-width:0}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.6;cursor:not-allowed}
+.pri{background:var(--azul);border-color:var(--azul);color:#fff;width:100%;margin-top:10px}
+.sync-btn{padding:5px 10px;font-size:13px;border-color:var(--azul);color:var(--azul);white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:block;font-size:14px;color:var(--mut)}label input,label select,label textarea{width:100%;display:block}
+.bot{border-left:8px solid var(--azul);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.num{font-size:34px;text-align:right}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+.ok{color:var(--ok)}.no{color:var(--no)}
+pre{white-space:pre-wrap;font:14px/1.4 ui-monospace,monospace;margin:0}
+[hidden]{display:none!important}
+</style></head><body>
+<header>
+<div class="row">
+ <div><h1>Controle de gás</h1><small id="sub">Carregando…</small></div>
+ <button type="button" id="refresh" class="sync-btn" title="Buscar dados atualizados da planilha">↻ Atualizar</button>
+</div>
+<small id="st"></small>
+<nav id="nav"></nav></header>
+<main id="app" hidden>
+<section data-t="Lançar">
+<form id="f" class="card">
+<div class="grid">
+<label>Tipo<select name="tipo"><option>Venda<option>Entrada<option>Saída<option>Troca</select></label>
+<label>Botijão<select name="bot"><option>P-13<option>P-20<option>P-45</select></label>
+<label>Quantidade<input name="qtd" type="number" min="1" step="1" value="1" required></label>
+<label>Hora<input name="hora" type="time"></label>
+<label data-e>Estado<select name="est"><option>Cheio<option>Vazio</select></label>
+<label data-v>Pagamento<select name="pag"><option>Dinheiro<option>Pix<option>Cartão<option>Gás do povo<option>Outros</select></label>
+<label data-v>Valor total (R$)<input name="valor" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Responsável/local<input name="resp"></label>
+</div>
+<label>Observação (vai no relatório)<input name="obs"></label>
+<button class="pri" id="save">Registrar</button>
+<button type="button" id="cancel" class="pri" hidden>Cancelar edição</button>
+</form>
+<h2>Lançamentos do turno</h2><div id="list"></div>
+</section>
+<section data-t="Estoque">
+<div id="stock"></div>
+<h2>Conferência da contagem</h2><small>Digite o que você contou. Verde bate, vermelho não bate.</small>
+<div id="conf" class="card"></div>
+</section>
+<section data-t="Resumo">
+<h2>Vendas por forma de pagamento</h2><div class="card"><table id="pay"></table></div>
+<h2>Relatório para WhatsApp</h2><div class="card"><pre id="rep"></pre></div>
+<button class="pri" id="copy">Copiar relatório</button>
+<a id="zap" target="_blank" rel="noopener"><button class="pri">Enviar pelo WhatsApp</button></a>
+</section>
+<section data-t="Turno">
+<form id="cfg" class="card">
+<div class="grid"><label>Unidade<input name="unit"></label><label>Turno<input name="turno"></label><label>Data<input name="data" type="date"></label><label>Saudação<input name="saud"></label></div>
+<h2>Estoque inicial</h2><div id="ini" class="grid"></div>
+<button class="pri">Salvar dados do turno</button></form>
+<button class="pri" id="close">Fechar turno</button>
+<small>Guarda o turno no histórico, usa o estoque final como inicial e limpa os lançamentos.</small>
+<h2>Histórico</h2><div id="hist"></div>
+</section>
+</main>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbypUGSOdASHXCoj1ecO6PN3xMUOISzthCaNgRvGUlHBmeYaoouJ2Q3qu5BUO1oMRwWq/exec';
+const POLL_MS = 30000;
+const $=s=>document.querySelector(s),B=['P-13','P-20','P-45'],P=['Cartão','Dinheiro','Pix','Gás do povo','Outros'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hoje=()=>new Date().toLocaleDateString('sv');
+const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+let S={unit:'Liq CP Limpo',turno:'08h00-15h00',data:hoje(),saud:'Boa tarde a todos',ini:{'P-13':[0,0],'P-20':[0,0],'P-45':[0,0]},real:{},movs:[],hist:[]};
+let edit=null,armed=false,syncTimer=null,pulling=false,pushing=false;
+const f=$('#f'),cfg=$('#cfg'),btnRef=$('#refresh');
+
+function calc(b){
+ const n=(t,e)=>S.movs.filter(m=>m.bot===b&&m.tipo===t&&(!e||m.est===e)).reduce((a,m)=>a+m.qtd,0);
+ const [ic,iv]=S.ini[b],vd=n('Venda');
+ const ch=ic-vd+n('Entrada','Cheio')-n('Saída','Cheio'),vz=iv+vd+n('Entrada','Vazio')-n('Saída','Vazio');
+ const r=S.real[b]||[];
+ return {vd,tr:n('Troca'),ch,vz,fch:r[0]??ch,fvz:r[1]??vz};
+}
+const dbr=d=>d.split('-').reverse().join('/');
+function report(){
+ const p=x=>String(x).padStart(2,'0');
+ const linhas=B.map(b=>{const c=calc(b);return b.replace('-','').padEnd(5)+[c.vd,c.fch,c.fvz,c.tr].map(p).join('  ')});
+ const obs=S.movs.map(m=>m.obs).filter(Boolean);
+ return [S.unit,dbr(S.data),S.turno,'     Vd  Ch  Vz  Tr',...linhas,'obs.:',...(obs.length?obs:['Sem observações']),S.saud].join('\n');
+}
+function render(){
+ $('#sub').textContent=`${S.unit} · ${S.turno} · ${dbr(S.data)}`;
+ $('#list').innerHTML=S.movs.map((m,i)=>`<div class="card row"><div><b>${esc(m.tipo)} ${esc(m.qtd)}× ${esc(m.bot)}</b> ${m.tipo==='Entrada'||m.tipo==='Saída'?esc(m.est):''}<br><small>${esc([m.hora,m.resp,m.tipo==='Venda'?m.pag+' '+brl(m.valor):'',m.obs].filter(Boolean).join(' · '))}</small></div><div><button data-ed="${i}">Editar</button> <button data-del="${i}">Excluir</button></div></div>`).join('')||'<small>Nenhum lançamento. Registre o primeiro acima.</small>';
+ $('#stock').innerHTML=B.map(b=>{const c=calc(b);return `<div class="card bot"><div><h2 style="margin:0">${b}</h2><small>Vendas ${c.vd} · Trocas ${c.tr}</small></div><div class="row" style="gap:20px"><div class="num">${c.ch}<br><small>cheios</small></div><div class="num">${c.vz}<br><small>vazios</small></div></div></div>`}).join('');
+ if(!$('#conf').contains(document.activeElement))$('#conf').innerHTML=B.map(b=>`<div class="grid">${['cheios','vazios'].map((n,k)=>`<label>${b} ${n}<input type="number" min="0" data-b="${b}" data-k="${k}" value="${esc(S.real[b]?.[k]??'')}"><span></span></label>`).join('')}</div>`).join('');
+ marks();
+ const v=S.movs.filter(m=>m.tipo==='Venda');
+ const line=(n,a)=>`<tr><td>${n}</td><td>${a.length}</td><td>${a.reduce((s,m)=>s+m.qtd,0)}</td><td>${brl(a.reduce((s,m)=>s+m.valor,0))}</td></tr>`;
+ $('#pay').innerHTML='<tr><th>Forma</th><th>Vendas</th><th>Botijões</th><th>Valor</th></tr>'+P.map(p=>line(p,v.filter(m=>m.pag===p))).join('')+line('<b>Total</b>',v);
+ $('#rep').textContent=report();$('#zap').href='https://wa.me/?text='+encodeURIComponent('```\n'+report()+'\n```');
+ if(!cfg.contains(document.activeElement)){
+  for(const k of ['unit','turno','data','saud'])cfg[k].value=S[k];
+  $('#ini').innerHTML=B.map(b=>['cheios','vazios'].map((n,k)=>`<label>${b} ${n}<input type="number" min="0" name="${b}_${k}" value="${esc(S.ini[b][k])}" required></label>`).join('')).join('');
+ }
+ $('#hist').innerHTML=S.hist.map(h=>`<details class="card"><summary>${esc(h.t)} · ${brl(h.total)}</summary><pre>${esc(h.rep)}</pre></details>`).join('')||'<small>Os turnos fechados aparecem aqui.</small>';
+}
+function marks(){
+ document.querySelectorAll('#conf input').forEach(i=>{const c=calc(i.dataset.b),e=i.dataset.k==='0'?c.ch:c.vz,s=i.nextElementSibling;
+  const d=i.value===''?null:+i.value-e;
+  s.textContent=d===null?`Esperado: ${e}`:d===0?'✓ Bate':`Esperado ${e} (diferença ${d>0?'+':''}${d})`;s.className=d===null?'':d?'no':'ok'});
+}
+const horaAgora=()=>new Date().toTimeString().slice(0,5);
+function editando(){
+ const el=document.activeElement;
+ return edit!==null || !!(el && el.closest('form, #conf'));
+}
+async function pullCloud(manual=false){
+ if(pulling || pushing || syncTimer)return;
+ if(!manual && (document.hidden || editando()))return;
+ pulling=true;
+ if(manual){btnRef.disabled=true;btnRef.textContent='Atualizando…';$('#st').textContent='Buscando dados na planilha…'}
+ try{
+  const res=await fetch(API_URL,{cache:'no-store'});
+  if(res.ok){
+   const data=await res.json();
+   if(data&&typeof data==='object'&&(data.unit||Array.isArray(data.movs))){
+    S={...S,...data};
+    try{localStorage.setItem('gas',JSON.stringify(S))}catch{}
+    render();
+   }
+   $('#st').textContent=`Atualizado da planilha (${horaAgora()}) ✓`;
+  }else if(manual){
+   $('#st').textContent='Não foi possível ler a planilha agora.';
+  }
+ }catch(e){
+  if(manual)$('#st').textContent='Sem conexão com o Google Sheets. Usando dados locais.';
+ }finally{
+  pulling=false;
+  if(manual){btnRef.disabled=false;btnRef.textContent='↻ Atualizar'}
+ }
+}
+async function syncCloud(){
+ syncTimer=null;
+ pushing=true;
+ $('#st').textContent='Sincronizando com o Google Sheets…';
+ try{
+  await fetch(API_URL,{
+   method:'POST',
+   mode:'no-cors',
+   headers:{'Content-Type':'text/plain;charset=utf-8'},
+   body:JSON.stringify(S)
+  });
+  $('#st').textContent=`Sincronizado com o Google Sheets (${horaAgora()}) ✓`;
+ }catch(e){
+  $('#st').textContent='Sem conexão com o Google Sheets. Salvo neste aparelho.';
+ }finally{
+  pushing=false;
+ }
+}
+function save(){
+ render();
+ try{localStorage.setItem('gas',JSON.stringify(S))}catch{}
+ clearTimeout(syncTimer);
+ syncTimer=setTimeout(syncCloud,350);
+}
+function fields(){const t=f.tipo.value;f.querySelector('[data-e]').hidden=!(t==='Entrada'||t==='Saída');f.querySelectorAll('[data-v]').forEach(e=>e.hidden=t!=='Venda')}
+function reset(){edit=null;f.reset();f.hora.value=horaAgora();$('#save').textContent='Registrar';$('#cancel').hidden=true;fields()}
+btnRef.onclick=()=>pullCloud(true);
+f.tipo.onchange=fields;$('#cancel').onclick=reset;
+f.onsubmit=e=>{e.preventDefault();const m=Object.fromEntries(new FormData(f));m.qtd=+m.qtd;m.valor=m.tipo==='Venda'?+m.valor:0;
+ if(edit===null)S.movs.push(m);else S.movs[edit]=m;reset();save()};
+$('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.del!==undefined){if(b.textContent!=='Confirmar'){b.textContent='Confirmar';return}S.movs.splice(+b.dataset.del,1);reset();save()}
+ else{edit=+b.dataset.ed;const m=S.movs[edit];for(const k in m)if(f[k])f[k].value=m[k];fields();$('#save').textContent='Salvar alteração';$('#cancel').hidden=false;f.scrollIntoView()}};
+$('#conf').oninput=e=>{const {b,k}=e.target.dataset;const r=S.real[b]||[null,null];r[k]=e.target.value===''?null:+e.target.value;S.real[b]=r;marks()};
+$('#conf').onchange=save;
+cfg.onsubmit=e=>{e.preventDefault();for(const k of ['unit','turno','data','saud'])S[k]=cfg[k].value;for(const b of B)S.ini[b]=[+cfg[b+'_0'].value,+cfg[b+'_1'].value];document.activeElement.blur();save()};
+$('#close').onclick=e=>{const bt=e.target;if(!armed){armed=true;bt.textContent='Toque de novo para fechar o turno';setTimeout(()=>{armed=false;bt.textContent='Fechar turno'},4000);return}
+ armed=false;bt.textContent='Fechar turno';
+ S.hist.unshift({t:dbr(S.data)+' '+S.turno,total:S.movs.reduce((a,m)=>a+m.valor,0),rep:report(),movs:S.movs});S.hist=S.hist.slice(0,90);
+ for(const b of B){const c=calc(b);S.ini[b]=[c.fch,c.fvz]}
+ S.movs=[];S.real={};S.data=hoje();reset();save()};
+$('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(report());e.target.textContent='Relatório copiado'}catch{e.target.textContent='Selecione o texto acima e copie'}};
+const secs=[...document.querySelectorAll('section')];
+function tab(t){secs.forEach(s=>s.hidden=s.dataset.t!==t);[...$('#nav').children].forEach(b=>b.setAttribute('aria-selected',b.textContent===t))}
+secs.forEach(s=>{const b=document.createElement('button');b.textContent=s.dataset.t;b.onclick=()=>tab(s.dataset.t);$('#nav').append(b)});tab('Lançar');reset();
+function show(){$('#app').hidden=false;render()}
+(async()=>{
+ try{Object.assign(S,JSON.parse(localStorage.getItem('gas'))||{})}catch{}
+ show();
+ await pullCloud(true);
+ setInterval(()=>pullCloud(false),POLL_MS);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullCloud(false)});
+})();
+</script></body></html>
