@@ -76,7 +76,7 @@ main>section>small{color:#d8eadf}
 <label data-v style="grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:2px 0"><input type="checkbox" id="splitChk" style="width:auto"> Dividir pagamento (2ª forma)</label>
 <label data-v data-s hidden>2º Pagamento<select name="pag2"><option>Dinheiro<option>Pix<option>Cartão<option>Gás do povo<option>Outros</select></label>
 <label data-v data-s hidden>2º Valor (R$)<input name="valor2" type="number" min="0" step="0.01" inputmode="decimal"></label>
-<label>Responsável/local<div class="row" style="gap:4px"><select name="resp" id="respSel" style="flex:1"></select><button type="button" id="addResp" title="Adicionar responsável" style="padding:10px 12px">+ Novo</button></div></label>
+<label>Responsável/local<input name="resp"></label>
 </div>
 <label>Observação (vai no relatório)<input name="obs"></label>
 <button class="pri" id="save">Registrar</button>
@@ -97,7 +97,7 @@ main>section>small{color:#d8eadf}
 </section>
 <section data-t="Turno">
 <form id="cfg" class="card">
-<div class="grid"><label>Unidade<input name="unit"></label><label>Turno<select name="turno"><option>08h-15h</option><option>15h-23h</option><option>08h-23h</option><option>08h-19h</option></select></label><label>Data<input name="data" type="date"></label><label>Saudação<input name="saud"></label></div>
+<div class="grid"><label>Unidade<input name="unit"></label><label>Turno<input name="turno"></label><label>Data<input name="data" type="date"></label><label>Saudação<input name="saud"></label></div>
 <h2>Estoque inicial</h2><div id="ini" class="grid"></div>
 <button class="pri">Salvar dados do turno</button></form>
 <button class="pri" id="close">Fechar turno</button>
@@ -112,23 +112,9 @@ const $=s=>document.querySelector(s),B=['P-13','P-20','P-45'],P=['Cartão','Dinh
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const hoje=()=>new Date().toLocaleDateString('sv');
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const TURNOS_PADRAO=['08h-15h','15h-23h','08h-23h','08h-19h'];const RESPS_PADRAO=['Minoru','Guilherme','Antonio','Yuri'];
-let S={unit:'Liq CP Limpo',turno:'08h-15h',data:hoje(),saud:'Boa tarde a todos',responsaveis:[...RESPS_PADRAO],ini:{'P-13':[0,0],'P-20':[0,0],'P-45':[0,0]},iniTroca:{'P-13':0,'P-20':0,'P-45':0},real:{},movs:[],hist:[]};
+let S={unit:'Liq CP Limpo',turno:'08h00-15h00',data:hoje(),saud:'Boa tarde a todos',ini:{'P-13':[0,0],'P-20':[0,0],'P-45':[0,0]},iniTroca:{'P-13':0,'P-20':0,'P-45':0},real:{},movs:[],hist:[]};
 let edit=null,armed=false,syncTimer=null,pulling=false,pushing=false;
 const f=$('#f'),cfg=$('#cfg'),btnRef=$('#refresh');
-
-function syncResps(val=''){
- const list=Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(S.responsaveis)?S.responsaveis:[])]));
- S.responsaveis=list;
- const sel=$('#respSel');
- if(!sel)return;
- const cur=val||sel.value;
- sel.innerHTML='<option value="">Selecione…</option>'+list.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');
- if(cur){
-  if(!list.includes(cur)){sel.innerHTML+=`<option value="${esc(cur)}">${esc(cur)}</option>`;}
-  sel.value=cur;
- }
-}
 
 function calc(b){
  const n=(t,e)=>S.movs.filter(m=>m.bot===b&&m.tipo===t&&(!e||m.est===e)).reduce((a,m)=>a+m.qtd,0);
@@ -162,9 +148,7 @@ function render(){
  $('#pay').innerHTML='<tr><th>Forma</th><th>Vendas</th><th>Botijões</th><th>Valor</th></tr>'+P.map(lineP).join('')+totLine;
  $('#rep').textContent=report();$('#zap').href='https://wa.me/?text='+encodeURIComponent('```\n'+report()+'\n```');
  if(!cfg.contains(document.activeElement)){
-  if(S.turno&&![...cfg.turno.options].some(o=>o.value===S.turno)){const op=document.createElement('option');op.value=S.turno;op.textContent=S.turno;cfg.turno.append(op);}
   for(const k of ['unit','turno','data','saud'])cfg[k].value=S[k];
-  syncResps();
   $('#ini').innerHTML=B.map(b=>['cheios','vazios'].map((n,k)=>`<label>${b} ${n}<input type="number" min="0" name="${b}_${k}" value="${esc(S.ini[b][k])}" required></label>`).join('')+`<label>${b} troca base<input type="number" min="0" name="${b}_tr" value="${esc(S.iniTroca?.[b]??0)}" required></label>`).join('');
  }
  $('#hist').innerHTML=S.hist.map(h=>`<details class="card"><summary>${esc(h.t)} · ${brl(h.total)}</summary><pre>${esc(h.rep)}</pre></details>`).join('')||'<small>Os turnos fechados aparecem aqui.</small>';
@@ -189,7 +173,7 @@ async function pullCloud(manual=false){
   if(res.ok){
    const data=await res.json();
    if(data&&typeof data==='object'&&(data.unit||Array.isArray(data.movs))){
-    S={...S,...data,ini:{...S.ini,...(data.ini||{})},iniTroca:{...S.iniTroca,...(data.iniTroca||{})},responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(S.responsaveis)?S.responsaveis:[]),...(Array.isArray(data.responsaveis)?data.responsaveis:[])]))};
+    S={...S,...data,ini:{...S.ini,...(data.ini||{})},iniTroca:{...S.iniTroca,...(data.iniTroca||{})}};
     try{localStorage.setItem('gas',JSON.stringify(S))}catch{}
     render();
    }
@@ -229,7 +213,7 @@ function save(){
  syncTimer=setTimeout(syncCloud,350);
 }
 function fields(){const t=f.tipo.value,isV=t==='Venda'||t==='Venda completa',sp=$('#splitChk').checked;f.querySelector('[data-e]').hidden=!(t==='Entrada'||t==='Saída');f.querySelectorAll('[data-v]').forEach(e=>e.hidden=!isV);f.querySelectorAll('[data-s]').forEach(e=>e.hidden=!(isV&&sp))}
-function reset(){edit=null;f.reset();syncResps('');$('#splitChk').checked=false;f.hora.value=horaAgora();$('#save').textContent='Registrar';$('#cancel').hidden=true;fields()}
+function reset(){edit=null;f.reset();$('#splitChk').checked=false;f.hora.value=horaAgora();$('#save').textContent='Registrar';$('#cancel').hidden=true;fields()}
 btnRef.onclick=()=>pullCloud(true);
 f.tipo.onchange=fields;$('#splitChk').onchange=fields;$('#cancel').onclick=reset;
 f.onsubmit=e=>{e.preventDefault();const m=Object.fromEntries(new FormData(f));m.qtd=+m.qtd;
@@ -242,7 +226,7 @@ f.onsubmit=e=>{e.preventDefault();const m=Object.fromEntries(new FormData(f));m.
  if(edit===null)S.movs.push(m);else S.movs[edit]=m;reset();save()};
 $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.del!==undefined){if(b.textContent!=='Confirmar'){b.textContent='Confirmar';return}S.movs.splice(+b.dataset.del,1);reset();save()}
- else{edit=+b.dataset.ed;const m=S.movs[edit];syncResps(m.resp||'');for(const k in m)if(f[k])f[k].value=m[k];
+ else{edit=+b.dataset.ed;const m=S.movs[edit];for(const k in m)if(f[k])f[k].value=m[k];
  if(Array.isArray(m.pags)&&m.pags.length>1){f.pag.value=m.pags[0].pag;f.valor.value=m.pags[0].valor;$('#splitChk').checked=true;f.pag2.value=m.pags[1].pag;f.valor2.value=m.pags[1].valor;}
  else{$('#splitChk').checked=false;}
  fields();$('#save').textContent='Salvar alteração';$('#cancel').hidden=false;f.scrollIntoView()}};
@@ -255,14 +239,13 @@ $('#close').onclick=e=>{const bt=e.target;if(!armed){armed=true;bt.textContent='
  for(const b of B){const c=calc(b);S.ini[b]=[c.fch,c.fvz]}
  S.iniTroca={...(S.iniTroca||{'P-13':0,'P-20':0,'P-45':0})};
  S.movs=[];S.real={};S.data=hoje();reset();save()};
-$('#addResp').onclick=()=>{const nome=(prompt('Nome do novo responsável:')||'').trim();if(!nome)return;S.responsaveis=Array.from(new Set([...RESPS_PADRAO,...(S.responsaveis||[]),nome]));syncResps(nome);save();};
 $('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(report());e.target.textContent='Relatório copiado'}catch{e.target.textContent='Selecione o texto acima e copie'}};
 const secs=[...document.querySelectorAll('section')];
 function tab(t){secs.forEach(s=>s.hidden=s.dataset.t!==t);[...$('#nav').children].forEach(b=>b.setAttribute('aria-selected',b.textContent===t))}
 secs.forEach(s=>{const b=document.createElement('button');b.textContent=s.dataset.t;b.onclick=()=>tab(s.dataset.t);$('#nav').append(b)});tab('Lançar');reset();
-function show(){$('#app').hidden=false;syncResps();render()}
+function show(){$('#app').hidden=false;render()}
 (async()=>{
- try{const g=JSON.parse(localStorage.getItem('gas'))||{};S={...S,...g,ini:{...S.ini,...(g.ini||{})},iniTroca:{...S.iniTroca,...(g.iniTroca||{})},responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(g.responsaveis)?g.responsaveis:[])]))}}}catch{}
+ try{const g=JSON.parse(localStorage.getItem('gas'))||{};S={...S,...g,ini:{...S.ini,...(g.ini||{})},iniTroca:{...S.iniTroca,...(g.iniTroca||{})}}}catch{}
  show();
  await pullCloud(true);
  setInterval(()=>pullCloud(false),POLL_MS);
