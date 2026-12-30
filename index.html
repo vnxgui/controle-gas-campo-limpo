@@ -106,6 +106,8 @@ main>section>small{color:#d8eadf}
 </section>
 </main>
 <script>
+window.addEventListener('error',e=>{const el=document.getElementById('st');if(el)el.textContent='Erro: '+(e.message||'falha no script');const app=document.getElementById('app');if(app)app.hidden=false;});
+window.addEventListener('unhandledrejection',e=>{const el=document.getElementById('st');if(el)el.textContent='Erro: '+((e.reason&&e.reason.message)||e.reason||'falha de rede');const app=document.getElementById('app');if(app)app.hidden=false;});
 const API_URL = 'https://script.google.com/macros/s/AKfycbypUGSOdASHXCoj1ecO6PN3xMUOISzthCaNgRvGUlHBmeYaoouJ2Q3qu5BUO1oMRwWq/exec';
 const POLL_MS = 30000;
 const $=s=>document.querySelector(s),B=['P-13','P-20','P-45'],P=['Cartão','Dinheiro','Pix','Gás do povo','Outros'];
@@ -188,7 +190,7 @@ async function pullCloud(manual=false){
  try{
   const res=await fetch(API_URL,{cache:'no-store'});
   if(res.ok){
-   const data=await res.json();
+   const txt=await res.text();let data=null;try{data=JSON.parse(txt)}catch{throw new Error('Resposta inválida da planilha');}
    const payload=(data&&typeof data==='object')?(data.state||data.data||data):null;
    if(payload&&typeof payload==='object'&&(payload.unit||Array.isArray(payload.movs))){
     S={...S,...payload,movs:Array.isArray(payload.movs)?payload.movs:(Array.isArray(S.movs)?S.movs:[]),hist:Array.isArray(payload.hist)?payload.hist:(Array.isArray(S.hist)?S.hist:[]),real:(payload.real&&typeof payload.real==='object')?payload.real:{},ini:{...S.ini,...(payload.ini||{})},iniTroca:{...S.iniTroca,...(payload.iniTroca||{})},responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(S.responsaveis)?S.responsaveis:[]),...(Array.isArray(payload.responsaveis)?payload.responsaveis:[])]))};
@@ -200,7 +202,7 @@ async function pullCloud(manual=false){
    $('#st').textContent='Não foi possível ler a planilha agora.';
   }
  }catch(e){
-  if(manual)$('#st').textContent='Sem conexão com o Google Sheets. Usando dados locais.';
+  if(manual)$('#st').textContent='Sem conexão com o Google Sheets ('+(e.message||'usando dados locais')+').';
  }finally{
   pulling=false;
   if(manual){btnRef.disabled=false;btnRef.textContent='↻ Atualizar'}
@@ -264,10 +266,15 @@ function tab(t){secs.forEach(s=>s.hidden=s.dataset.t!==t);[...$('#nav').children
 secs.forEach(s=>{const b=document.createElement('button');b.textContent=s.dataset.t;b.onclick=()=>tab(s.dataset.t);$('#nav').append(b)});tab('Lançar');reset();
 function show(){$('#app').hidden=false;syncResps();render()}
 (async()=>{
- try{const g=JSON.parse(localStorage.getItem('gas'))||{};S={...S,...g,ini:{...S.ini,...(g.ini||{})},iniTroca:{...S.iniTroca,...(g.iniTroca||{})},responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(g.responsaveis)?g.responsaveis:[])]))}}}catch{}
- S.movs=Array.isArray(S.movs)?S.movs:[];S.hist=Array.isArray(S.hist)?S.hist:[];S.real=(S.real&&typeof S.real==='object')?S.real:{};
- show();
- await pullCloud(true);
+ try{
+  try{const g=JSON.parse(localStorage.getItem('gas'))||{};S={...S,...g,ini:{...S.ini,...(g.ini||{})},iniTroca:{...S.iniTroca,...(g.iniTroca||{})},responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(g.responsaveis)?g.responsaveis:[])]))};}catch{}
+  S.movs=Array.isArray(S.movs)?S.movs:[];S.hist=Array.isArray(S.hist)?S.hist:[];S.real=(S.real&&typeof S.real==='object')?S.real:{};
+  show();
+  await pullCloud(true);
+ }catch(err){
+  $('#app').hidden=false;
+  $('#st').textContent='Erro ao iniciar: '+(err&&err.message?err.message:err);
+ }
  setInterval(()=>pullCloud(false),POLL_MS);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullCloud(false)});
 })();
