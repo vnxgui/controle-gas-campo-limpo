@@ -5,9 +5,9 @@
 <meta name="claude:search" content="App de controle diário de estoque e vendas de botijões de gás. Registra vendas, trocas, entradas e saídas, confere a contagem, resume pagamentos e gera o relatório para WhatsApp.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#eef2f6;--card:#fff;--ink:#14263a;--mut:#56687c;--line:#cdd7e2;--azul:#0b4f8a;--fogo:#c2500a;--ok:#1d7a46;--no:#b42318;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1823;--card:#172433;--ink:#e8eef5;--mut:#9fb0c3;--line:#2c3d52;--azul:#3d8fd1;--fogo:#e0722a;--ok:#4cc27f;--no:#ff7a6e}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0f1823;--card:#172433;--ink:#e8eef5;--mut:#9fb0c3;--line:#2c3d52;--azul:#3d8fd1;--fogo:#e0722a;--ok:#4cc27f;--no:#ff7a6e}
+:root{color-scheme:light;--bg:#0f5c35;--card:#ffffff;--ink:#122b1e;--mut:#4b6356;--line:#d5e2da;--azul:#e86a17;--fogo:#e86a17;--ok:#157347;--no:#b42318;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:light;--bg:#0f5c35;--card:#ffffff;--ink:#122b1e;--mut:#4b6356;--line:#d5e2da;--azul:#e86a17;--fogo:#e86a17;--ok:#157347;--no:#b42318}}
+:root[data-theme=dark]{color-scheme:light;--bg:#0f5c35;--card:#ffffff;--ink:#122b1e;--mut:#4b6356;--line:#d5e2da;--azul:#e86a17;--fogo:#e86a17;--ok:#157347;--no:#b42318}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
 main,header{max-width:640px;margin:auto;padding:12px}
@@ -31,11 +31,33 @@ label{display:block;font-size:14px;color:var(--mut)}label input,label select,lab
 table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
 .ok{color:var(--ok)}.no{color:var(--no)}
 pre{white-space:pre-wrap;font:14px/1.4 ui-monospace,monospace;margin:0}
+header{color:#fff}
+header small{color:#d8eadf}
+header nav button{color:#d8eadf;border-bottom-color:rgba(255,255,255,.28)}
+header nav button[aria-selected=true]{color:#fff;border-color:var(--fogo)}
+header .sync-btn{background:#fff;border-color:#fff;color:#0f5c35}
+main>section>h2{color:#fff}
+main>section>small{color:#d8eadf}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{flex-shrink:0;width:44px;height:44px}
+.logo-txt{font-family:'Barlow Condensed',sans-serif;line-height:1;letter-spacing:.4px}
+.logo-txt b{display:block;font-size:24px;color:#fff}
+.logo-txt span{display:block;font-size:15px;color:#ff9b4a;font-weight:700}
 [hidden]{display:none!important}
 </style></head><body>
 <header>
 <div class="row">
- <div><h1>Controle de gás</h1><small id="sub">Carregando…</small></div>
+ <div class="logo">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+   <rect width="64" height="64" rx="14" fill="#ffffff"/>
+   <rect x="19" y="10" width="26" height="7" rx="3" fill="#0f5c35"/>
+   <rect x="27" y="15" width="10" height="6" fill="#0f5c35"/>
+   <rect x="16" y="20" width="32" height="33" rx="10" fill="#e86a17"/>
+   <path d="M32 26c4.5 5 7 8.4 7 12.2a7 7 0 0 1-14 0c0-3.8 2.5-7.2 7-12.2z" fill="#ffffff"/>
+   <rect x="18" y="51" width="28" height="4" rx="2" fill="#0f5c35"/>
+  </svg>
+  <div class="logo-txt"><b>CAMPO LIMPO</b><span>GÁS</span><small id="sub">Carregando…</small></div>
+ </div>
  <button type="button" id="refresh" class="sync-btn" title="Buscar dados atualizados da planilha">↻ Atualizar</button>
 </div>
 <small id="st"></small>
@@ -50,7 +72,10 @@ pre{white-space:pre-wrap;font:14px/1.4 ui-monospace,monospace;margin:0}
 <label>Hora<input name="hora" type="time"></label>
 <label data-e>Estado<select name="est"><option>Cheio<option>Vazio</select></label>
 <label data-v>Pagamento<select name="pag"><option>Dinheiro<option>Pix<option>Cartão<option>Gás do povo<option>Outros</select></label>
-<label data-v>Valor total (R$)<input name="valor" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label data-v>Valor (R$)<input name="valor" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label data-v style="grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:2px 0"><input type="checkbox" id="splitChk" style="width:auto"> Dividir pagamento (2ª forma)</label>
+<label data-v data-s hidden>2º Pagamento<select name="pag2"><option>Dinheiro<option>Pix<option>Cartão<option>Gás do povo<option>Outros</select></label>
+<label data-v data-s hidden>2º Valor (R$)<input name="valor2" type="number" min="0" step="0.01" inputmode="decimal"></label>
 <label>Responsável/local<input name="resp"></label>
 </div>
 <label>Observação (vai no relatório)<input name="obs"></label>
@@ -87,7 +112,7 @@ const $=s=>document.querySelector(s),B=['P-13','P-20','P-45'],P=['Cartão','Dinh
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const hoje=()=>new Date().toLocaleDateString('sv');
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-let S={unit:'Liq CP Limpo',turno:'08h00-15h00',data:hoje(),saud:'Boa tarde a todos',ini:{'P-13':[0,0],'P-20':[0,0],'P-45':[0,0]},real:{},movs:[],hist:[]};
+let S={unit:'Liq CP Limpo',turno:'08h00-15h00',data:hoje(),saud:'Boa tarde a todos',ini:{'P-13':[0,0],'P-20':[0,0],'P-45':[0,0]},iniTroca:{'P-13':0,'P-20':0,'P-45':0},real:{},movs:[],hist:[]};
 let edit=null,armed=false,syncTimer=null,pulling=false,pushing=false;
 const f=$('#f'),cfg=$('#cfg'),btnRef=$('#refresh');
 
@@ -96,7 +121,7 @@ function calc(b){
  const [ic,iv]=S.ini[b],vd=n('Venda');
  const ch=ic-vd+n('Entrada','Cheio')-n('Saída','Cheio'),vz=iv+vd+n('Entrada','Vazio')-n('Saída','Vazio');
  const r=S.real[b]||[];
- return {vd,tr:n('Troca'),ch,vz,fch:r[0]??ch,fvz:r[1]??vz};
+ const trBase=+(S.iniTroca?.[b]??0); return {vd,tr:trBase+n('Troca'),ch,vz,fch:r[0]??ch,fvz:r[1]??vz};
 }
 const dbr=d=>d.split('-').reverse().join('/');
 function report(){
@@ -107,17 +132,24 @@ function report(){
 }
 function render(){
  $('#sub').textContent=`${S.unit} · ${S.turno} · ${dbr(S.data)}`;
- $('#list').innerHTML=S.movs.map((m,i)=>`<div class="card row"><div><b>${esc(m.tipo)} ${esc(m.qtd)}× ${esc(m.bot)}</b> ${m.tipo==='Entrada'||m.tipo==='Saída'?esc(m.est):''}<br><small>${esc([m.hora,m.resp,m.tipo==='Venda'?m.pag+' '+brl(m.valor):'',m.obs].filter(Boolean).join(' · '))}</small></div><div><button data-ed="${i}">Editar</button> <button data-del="${i}">Excluir</button></div></div>`).join('')||'<small>Nenhum lançamento. Registre o primeiro acima.</small>';
+ $('#list').innerHTML=S.movs.map((m,i)=>`<div class="card row"><div><b>${esc(m.tipo)} ${esc(m.qtd)}× ${esc(m.bot)}</b> ${m.tipo==='Entrada'||m.tipo==='Saída'?esc(m.est):''}<br><small>${esc([m.hora,m.resp,m.tipo==='Venda'?(Array.isArray(m.pags)&&m.pags.length>1?m.pags.map(x=>x.pag+' '+brl(x.valor)).join(' + '):m.pag+' '+brl(m.valor)):'',m.obs].filter(Boolean).join(' · '))}</small></div><div><button data-ed="${i}">Editar</button> <button data-del="${i}">Excluir</button></div></div>`).join('')||'<small>Nenhum lançamento. Registre o primeiro acima.</small>';
  $('#stock').innerHTML=B.map(b=>{const c=calc(b);return `<div class="card bot"><div><h2 style="margin:0">${b}</h2><small>Vendas ${c.vd} · Trocas ${c.tr}</small></div><div class="row" style="gap:20px"><div class="num">${c.ch}<br><small>cheios</small></div><div class="num">${c.vz}<br><small>vazios</small></div></div></div>`}).join('');
  if(!$('#conf').contains(document.activeElement))$('#conf').innerHTML=B.map(b=>`<div class="grid">${['cheios','vazios'].map((n,k)=>`<label>${b} ${n}<input type="number" min="0" data-b="${b}" data-k="${k}" value="${esc(S.real[b]?.[k]??'')}"><span></span></label>`).join('')}</div>`).join('');
  marks();
  const v=S.movs.filter(m=>m.tipo==='Venda');
- const line=(n,a)=>`<tr><td>${n}</td><td>${a.length}</td><td>${a.reduce((s,m)=>s+m.qtd,0)}</td><td>${brl(a.reduce((s,m)=>s+m.valor,0))}</td></tr>`;
- $('#pay').innerHTML='<tr><th>Forma</th><th>Vendas</th><th>Botijões</th><th>Valor</th></tr>'+P.map(p=>line(p,v.filter(m=>m.pag===p))).join('')+line('<b>Total</b>',v);
+ const pagsDe=m=>Array.isArray(m.pags)&&m.pags.length?m.pags:[{pag:m.pag,valor:+m.valor||0}];
+ const lineP=p=>{
+  const itens=v.filter(m=>pagsDe(m).some(x=>x.pag===p));
+  const val=v.reduce((s,m)=>s+pagsDe(m).filter(x=>x.pag===p).reduce((a,x)=>a+(+x.valor||0),0),0);
+  const q=itens.reduce((s,m)=>s+m.qtd,0);
+  return `<tr><td>${p}</td><td>${itens.length}</td><td>${q}</td><td>${brl(val)}</td></tr>`;
+ };
+ const totLine=`<tr><td><b>Total</b></td><td>${v.length}</td><td>${v.reduce((s,m)=>s+m.qtd,0)}</td><td>${brl(v.reduce((s,m)=>s+(+m.valor||0),0))}</td></tr>`;
+ $('#pay').innerHTML='<tr><th>Forma</th><th>Vendas</th><th>Botijões</th><th>Valor</th></tr>'+P.map(lineP).join('')+totLine;
  $('#rep').textContent=report();$('#zap').href='https://wa.me/?text='+encodeURIComponent('```\n'+report()+'\n```');
  if(!cfg.contains(document.activeElement)){
   for(const k of ['unit','turno','data','saud'])cfg[k].value=S[k];
-  $('#ini').innerHTML=B.map(b=>['cheios','vazios'].map((n,k)=>`<label>${b} ${n}<input type="number" min="0" name="${b}_${k}" value="${esc(S.ini[b][k])}" required></label>`).join('')).join('');
+  $('#ini').innerHTML=B.map(b=>['cheios','vazios'].map((n,k)=>`<label>${b} ${n}<input type="number" min="0" name="${b}_${k}" value="${esc(S.ini[b][k])}" required></label>`).join('')+`<label>${b} troca base<input type="number" min="0" name="${b}_tr" value="${esc(S.iniTroca?.[b]??0)}" required></label>`).join('');
  }
  $('#hist').innerHTML=S.hist.map(h=>`<details class="card"><summary>${esc(h.t)} · ${brl(h.total)}</summary><pre>${esc(h.rep)}</pre></details>`).join('')||'<small>Os turnos fechados aparecem aqui.</small>';
 }
@@ -141,7 +173,7 @@ async function pullCloud(manual=false){
   if(res.ok){
    const data=await res.json();
    if(data&&typeof data==='object'&&(data.unit||Array.isArray(data.movs))){
-    S={...S,...data};
+    S={...S,...data,ini:{...S.ini,...(data.ini||{})},iniTroca:{...S.iniTroca,...(data.iniTroca||{})}};
     try{localStorage.setItem('gas',JSON.stringify(S))}catch{}
     render();
    }
@@ -180,22 +212,32 @@ function save(){
  clearTimeout(syncTimer);
  syncTimer=setTimeout(syncCloud,350);
 }
-function fields(){const t=f.tipo.value;f.querySelector('[data-e]').hidden=!(t==='Entrada'||t==='Saída');f.querySelectorAll('[data-v]').forEach(e=>e.hidden=t!=='Venda')}
-function reset(){edit=null;f.reset();f.hora.value=horaAgora();$('#save').textContent='Registrar';$('#cancel').hidden=true;fields()}
+function fields(){const t=f.tipo.value,isV=t==='Venda',sp=$('#splitChk').checked;f.querySelector('[data-e]').hidden=!(t==='Entrada'||t==='Saída');f.querySelectorAll('[data-v]').forEach(e=>e.hidden=!isV);f.querySelectorAll('[data-s]').forEach(e=>e.hidden=!(isV&&sp))}
+function reset(){edit=null;f.reset();$('#splitChk').checked=false;f.hora.value=horaAgora();$('#save').textContent='Registrar';$('#cancel').hidden=true;fields()}
 btnRef.onclick=()=>pullCloud(true);
-f.tipo.onchange=fields;$('#cancel').onclick=reset;
-f.onsubmit=e=>{e.preventDefault();const m=Object.fromEntries(new FormData(f));m.qtd=+m.qtd;m.valor=m.tipo==='Venda'?+m.valor:0;
+f.tipo.onchange=fields;$('#splitChk').onchange=fields;$('#cancel').onclick=reset;
+f.onsubmit=e=>{e.preventDefault();const m=Object.fromEntries(new FormData(f));m.qtd=+m.qtd;
+ if(m.tipo==='Venda'){
+  const v1=+(m.valor||0),v2=$('#splitChk').checked?+(m.valor2||0):0;
+  if(v2>0){m.pags=[{pag:m.pag,valor:v1},{pag:m.pag2,valor:v2}];m.valor=+(v1+v2).toFixed(2);m.pag=m.pag+' + '+m.pag2;}
+  else{m.valor=v1;delete m.pags;}
+ }else{m.valor=0;delete m.pags;}
+ delete m.pag2;delete m.valor2;
  if(edit===null)S.movs.push(m);else S.movs[edit]=m;reset();save()};
 $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.del!==undefined){if(b.textContent!=='Confirmar'){b.textContent='Confirmar';return}S.movs.splice(+b.dataset.del,1);reset();save()}
- else{edit=+b.dataset.ed;const m=S.movs[edit];for(const k in m)if(f[k])f[k].value=m[k];fields();$('#save').textContent='Salvar alteração';$('#cancel').hidden=false;f.scrollIntoView()}};
+ else{edit=+b.dataset.ed;const m=S.movs[edit];for(const k in m)if(f[k])f[k].value=m[k];
+ if(Array.isArray(m.pags)&&m.pags.length>1){f.pag.value=m.pags[0].pag;f.valor.value=m.pags[0].valor;$('#splitChk').checked=true;f.pag2.value=m.pags[1].pag;f.valor2.value=m.pags[1].valor;}
+ else{$('#splitChk').checked=false;}
+ fields();$('#save').textContent='Salvar alteração';$('#cancel').hidden=false;f.scrollIntoView()}};
 $('#conf').oninput=e=>{const {b,k}=e.target.dataset;const r=S.real[b]||[null,null];r[k]=e.target.value===''?null:+e.target.value;S.real[b]=r;marks()};
 $('#conf').onchange=save;
-cfg.onsubmit=e=>{e.preventDefault();for(const k of ['unit','turno','data','saud'])S[k]=cfg[k].value;for(const b of B)S.ini[b]=[+cfg[b+'_0'].value,+cfg[b+'_1'].value];document.activeElement.blur();save()};
+cfg.onsubmit=e=>{e.preventDefault();for(const k of ['unit','turno','data','saud'])S[k]=cfg[k].value;S.iniTroca=S.iniTroca||{};for(const b of B){S.ini[b]=[+cfg[b+'_0'].value,+cfg[b+'_1'].value];S.iniTroca[b]=+(cfg[b+'_tr']?.value||0);}document.activeElement.blur();save()};
 $('#close').onclick=e=>{const bt=e.target;if(!armed){armed=true;bt.textContent='Toque de novo para fechar o turno';setTimeout(()=>{armed=false;bt.textContent='Fechar turno'},4000);return}
  armed=false;bt.textContent='Fechar turno';
- S.hist.unshift({t:dbr(S.data)+' '+S.turno,total:S.movs.reduce((a,m)=>a+m.valor,0),rep:report(),movs:S.movs});S.hist=S.hist.slice(0,90);
+ S.hist.unshift({t:dbr(S.data)+' '+S.turno,total:S.movs.reduce((a,m)=>a+m.valor,0),rep:report(),movs:S.movs,iniTroca:{...(S.iniTroca||{})}});S.hist=S.hist.slice(0,90);
  for(const b of B){const c=calc(b);S.ini[b]=[c.fch,c.fvz]}
+ S.iniTroca={...(S.iniTroca||{'P-13':0,'P-20':0,'P-45':0})};
  S.movs=[];S.real={};S.data=hoje();reset();save()};
 $('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(report());e.target.textContent='Relatório copiado'}catch{e.target.textContent='Selecione o texto acima e copie'}};
 const secs=[...document.querySelectorAll('section')];
@@ -203,7 +245,7 @@ function tab(t){secs.forEach(s=>s.hidden=s.dataset.t!==t);[...$('#nav').children
 secs.forEach(s=>{const b=document.createElement('button');b.textContent=s.dataset.t;b.onclick=()=>tab(s.dataset.t);$('#nav').append(b)});tab('Lançar');reset();
 function show(){$('#app').hidden=false;render()}
 (async()=>{
- try{Object.assign(S,JSON.parse(localStorage.getItem('gas'))||{})}catch{}
+ try{const g=JSON.parse(localStorage.getItem('gas'))||{};S={...S,...g,ini:{...S.ini,...(g.ini||{})},iniTroca:{...S.iniTroca,...(g.iniTroca||{})}}}catch{}
  show();
  await pullCloud(true);
  setInterval(()=>pullCloud(false),POLL_MS);
