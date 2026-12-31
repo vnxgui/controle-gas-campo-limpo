@@ -186,26 +186,65 @@ async function pullCloud(manual=false){
  if(pulling || pushing || syncTimer)return;
  if(!manual && (document.hidden || editando()))return;
  pulling=true;
- if(manual){btnRef.disabled=true;btnRef.textContent='Atualizando…';$('#st').textContent='Buscando dados na planilha…'}
+ if(manual){
+  btnRef.disabled=true;
+  btnRef.textContent='Atualizando…';
+  $('#st').textContent='Buscando dados na planilha…';
+ }
  try{
-  const res=await fetch(API_URL,{cache:'no-store'});
-  if(res.ok){
-   const txt=await res.text();let data=null;try{data=JSON.parse(txt)}catch{throw new Error('Resposta inválida da planilha');}
-   const payload=(data&&typeof data==='object')?(data.state||data.data||data):null;
-   if(payload&&typeof payload==='object'&&(payload.unit||Array.isArray(payload.movs))){
-    S={...S,...payload,movs:Array.isArray(payload.movs)?payload.movs:(Array.isArray(S.movs)?S.movs:[]),hist:Array.isArray(payload.hist)?payload.hist:(Array.isArray(S.hist)?S.hist:[]),real:(payload.real&&typeof payload.real==='object')?payload.real:{},ini:{...S.ini,...(payload.ini||{})},iniTroca:{...S.iniTroca,...(payload.iniTroca||{})},responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(S.responsaveis)?S.responsaveis:[]),...(Array.isArray(payload.responsaveis)?payload.responsaveis:[])]))};
-    try{localStorage.setItem('gas',JSON.stringify(S))}catch{}
-    render();
-   }
-   $('#st').textContent=`Atualizado da planilha (${horaAgora()}) ✓`;
-  }else if(manual){
-   $('#st').textContent='Não foi possível ler a planilha agora.';
+  const sep=API_URL.includes('?')?'&':'?';
+  const url=`${API_URL}${sep}_t=${Date.now()}`;
+  const res=await fetch(url,{cache:'no-store',redirect:'follow'});
+  if(!res.ok){
+   const corpo=await res.text().catch(()=>'');
+   const detalhe=corpo?` — ${corpo.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,80)}`:'';
+   $('#st').textContent=`Erro HTTP ${res.status} (${res.statusText||'sem texto'})${detalhe}`;
+   return;
+  }
+  const contentType=res.headers.get('content-type')||'';
+  const txt=await res.text();
+  if(!txt.trim()){
+   $('#st').textContent=`HTTP ${res.status}: resposta vazia da planilha.`;
+   return;
+  }
+  let data=null;
+  try{
+   data=JSON.parse(txt);
+  }catch{
+   const eHtml=/<html|<!doctype/i.test(txt)||contentType.includes('text/html');
+   $('#st').textContent=eHtml
+    ? `HTTP ${res.status}: o Apps Script retornou HTML em vez de JSON (publique como "Qualquer pessoa").`
+    : `HTTP ${res.status}: JSON inválido (${txt.slice(0,60)}…)`;
+   return;
+  }
+  const payload=(data&&typeof data==='object')?(data.state||data.data||data):null;
+  if(payload&&typeof payload==='object'&&(payload.unit||Array.isArray(payload.movs))){
+   S={
+    ...S,
+    ...payload,
+    movs:Array.isArray(payload.movs)?payload.movs:(Array.isArray(S.movs)?S.movs:[]),
+    hist:Array.isArray(payload.hist)?payload.hist:(Array.isArray(S.hist)?S.hist:[]),
+    real:(payload.real&&typeof payload.real==='object')?payload.real:{},
+    ini:{...S.ini,...(payload.ini||{})},
+    iniTroca:{...S.iniTroca,...(payload.iniTroca||{})},
+    responsaveis:Array.from(new Set([...RESPS_PADRAO,...(Array.isArray(S.responsaveis)?S.responsaveis:[]),...(Array.isArray(payload.responsaveis)?payload.responsaveis:[])]))
+   };
+   try{localStorage.setItem('gas',JSON.stringify(S))}catch{}
+   syncResps();
+   render();
+   $('#st').textContent=`Sincronizado da planilha (${horaAgora()}) ✓`;
+  }else{
+   $('#st').textContent=`HTTP ${res.status}: planilha respondeu, mas sem dados de estoque/movs.`;
   }
  }catch(e){
-  if(manual)$('#st').textContent='Sem conexão com o Google Sheets ('+(e.message||'usando dados locais')+').';
+  const msg=(e&&e.message)?e.message:String(e||'falha desconhecida');
+  $('#st').textContent=`Falha de rede/CORS: ${msg}`;
  }finally{
   pulling=false;
-  if(manual){btnRef.disabled=false;btnRef.textContent='↻ Atualizar'}
+  if(manual){
+   btnRef.disabled=false;
+   btnRef.textContent='↻ Atualizar';
+  }
  }
 }
 async function syncCloud(){
